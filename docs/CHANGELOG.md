@@ -1,5 +1,9 @@
 # CHANGELOG.md — Hitos del proyecto
 
+## 2026-11-29 — Correcciones de interfaz antes de entrega TEST
+
+Navegación administrativa compartida por capacidades, Aperturas visible, vigencia común para Tienda y Vendedor, lectura por turnos en Caja, filtros de registros QA y conciliación de los estados informativos. Vendedor reconcilia ventas de respuesta incierta con la misma clave después del cierre. Publicación autorizada exclusivamente para Preview TEST, mediante despliegue manual de la rama operativa en el proyecto TEST. [Evidencia y límites](operativa/REVISION_PRE_ENTREGA_TEST_2026-11-28.md).
+
 ## 2026-11-24 — Carga complementaria de cuenta personal TEST
 
 Registro separado para Omar con prioridad del original y acceso legacy bloqueado en el Preview operativo. [Procedimiento y alcance](operativa/ACTIVACION_CUENTAS_TEST.md).

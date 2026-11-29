@@ -1,5 +1,9 @@
 # TEST_PLAN.md — Plan de pruebas manuales
 
+## Revisión previa a entrega TEST — 28–29/11/2026
+
+`tests/pre-entrega-test.test.mjs` cubre navegación según rol, autorización de Aperturas, estado vencido, límites de horario y corte, conflicto, estado de lectura, sesión, filtros QA, codificación y valores históricos de abastecimiento. La verificación en navegador usa `node scripts/qa-visual-turno.mjs --local-mocks --pre-entrega`. Ver evidencia GET y recorrido visual en el [informe](operativa/REVISION_PRE_ENTREGA_TEST_2026-11-28.md). El turno operativo humano permanece pendiente.
+
 ## Acceso complementario de Omar en Preview
 
 `tests/registro-complementario-preview.test.mjs` verifica el aislamiento por entorno y rama, prioridad y revocación del registro original, validación del complemento, bloqueo legacy y recorrido por login, middleware y `/me`. El primer login humano se acredita por separado, con lectura de los paneles y logout. [Procedimiento de activación](operativa/ACTIVACION_CUENTAS_TEST.md).

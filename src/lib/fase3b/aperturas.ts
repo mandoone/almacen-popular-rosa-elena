@@ -161,6 +161,26 @@ export function estaDentroDeHorario(apertura: Apertura, fechaActual: string): bo
   );
 }
 
+const HORA_OPERATIVA = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export function vigenciaApertura(
+  apertura: Pick<Apertura, 'fecha_apertura' | 'hora_inicio' | 'hora_termino'>,
+  ahora: string,
+): 'por_iniciar' | 'en_horario' | 'vencida' | 'horario_invalido' {
+  const { fecha_apertura: fecha, hora_inicio: inicio, hora_termino: fin } = apertura;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || formatFecha(parseFecha(fecha)) !== fecha ||
+      !HORA_OPERATIVA.test(inicio) || !HORA_OPERATIVA.test(fin) || inicio >= fin) return 'horario_invalido';
+  if (ahora < `${fecha}T${inicio}`) return 'por_iniciar';
+  return ahora > `${fecha}T${fin}` ? 'vencida' : 'en_horario';
+}
+
+/** Mismo estado y ventana que exige el registro de ventas presenciales. */
+export function admiteVentaPresencial(apertura: Apertura, ahora: string): boolean {
+  return apertura.estado_apertura === 'activa' &&
+    apertura.modo_presencial_estado === 'activo' &&
+    vigenciaApertura(apertura, ahora) === 'en_horario';
+}
+
 /**
  * Resultado de `seleccionarAperturaRelevante`: o hay exactamente una apertura
  * relevante, o no hay ninguna, o hay un conflicto que no se resuelve

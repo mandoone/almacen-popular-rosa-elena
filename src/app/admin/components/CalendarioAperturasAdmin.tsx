@@ -1,5 +1,8 @@
 'use client';
 
+import { vigenciaApertura } from '@/lib/fase3b/aperturas';
+import { useHoraSantiago } from '@/lib/fase3b/useHoraSantiago';
+import { estadoLecturaLista } from '@/lib/fase9/lecturaOperativa';
 import { useCallback, useEffect, useState } from 'react';
 import ProductosPorApertura from './ProductosPorApertura';
 import { useSesionAdmin } from '@/lib/fase9/useSesionAdmin';
@@ -180,22 +183,26 @@ function FormularioApertura({
 
 export default function CalendarioAperturasAdmin() {
   const { tiene } = useSesionAdmin();
+  const puedeEditar = tiene('configuracion:gestionar');
+  const ahora = useHoraSantiago();
   const [ofertaId, setOfertaId] = useState<string | null>(null);
   const [aperturas, setAperturas] = useState<AperturaAdmin[]>([]);
   const [cargando, setCargando] = useState(true);
+  const [errorLectura, setErrorLectura] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [formulario, setFormulario] = useState<'nuevo' | string | null>(null);
   const [ocupado, setOcupado] = useState(false);
 
   const cargar = useCallback(async () => {
     setCargando(true);
-    setError(null);
+    setErrorLectura('');
     try {
       const res = await fetch('/api/admin/aperturas', { cache: 'no-store' });
       const data = await respuestaJson(res);
-      setAperturas(Array.isArray(data) ? data.map(normalizarAperturaAdminRespuesta) : []);
+      if (!Array.isArray(data)) throw new Error('No se recibió la lista de aperturas.');
+      setAperturas(data.map(normalizarAperturaAdminRespuesta));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo cargar el calendario.');
+      setErrorLectura(err instanceof Error ? err.message : 'No se pudo cargar el calendario.');
     } finally {
       setCargando(false);
     }
@@ -204,6 +211,8 @@ export default function CalendarioAperturasAdmin() {
   useEffect(() => { cargar(); }, [cargar]);
 
   const guardarNueva = async (apertura: AperturaEditable) => {
+    if (!puedeEditar) return;
+    setError(null);
     setOcupado(true);
     try {
       const res = await fetch('/api/admin/aperturas', {
@@ -222,6 +231,8 @@ export default function CalendarioAperturasAdmin() {
   };
 
   const guardarEdicion = async (actual: AperturaAdmin, apertura: AperturaEditable) => {
+    if (!puedeEditar) return;
+    setError(null);
     setOcupado(true);
     try {
       const res = await fetch(`/api/admin/aperturas/${encodeURIComponent(actual.apertura_id)}`, {
@@ -244,9 +255,10 @@ export default function CalendarioAperturasAdmin() {
   };
 
   const cerrar = async (apertura: AperturaAdmin) => {
+    if (!puedeEditar) return;
     if (!window.confirm(`¿Cerrar la apertura ${apertura.apertura_id}?`)) return;
-    setOcupado(true);
     setError(null);
+    setOcupado(true);
     try {
       const res = await fetch(`/api/admin/aperturas/${encodeURIComponent(apertura.apertura_id)}/estado`, {
         method: 'POST',
@@ -267,6 +279,7 @@ export default function CalendarioAperturasAdmin() {
   };
 
   const aperturaEditada = aperturas.find((a) => a.apertura_id === formulario);
+  const estadoCalendario = estadoLecturaLista(cargando, Boolean(errorLectura), aperturas.length);
 
   return (
     <section className="mt-10 border-t border-primary-light pt-8">
@@ -280,7 +293,7 @@ export default function CalendarioAperturasAdmin() {
         </div>
         <div className="flex gap-2">
           <button onClick={cargar} disabled={cargando || ocupado} className="rounded-md border border-gray-200 px-3 py-2 text-sm text-gray-600 hover:bg-white disabled:opacity-50">Actualizar</button>
-          <button onClick={() => setFormulario('nuevo')} disabled={ocupado} className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark disabled:opacity-50">Nueva apertura</button>
+          {puedeEditar && <button type="button" onClick={() => setFormulario('nuevo')} disabled={ocupado} className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark disabled:opacity-50">Nueva apertura</button>}
         </div>
       </div>
 
@@ -290,23 +303,25 @@ export default function CalendarioAperturasAdmin() {
         </div>
       )}
 
-      {formulario === 'nuevo' && (
+      {puedeEditar && formulario === 'nuevo' && (
         <div className="mb-5">
           <FormularioApertura inicial={crearBorradorApertura()} editando={false} ocupado={ocupado} onCancelar={() => setFormulario(null)} onGuardar={guardarNueva} />
         </div>
       )}
 
-      {aperturaEditada && (
+      {puedeEditar && aperturaEditada && (
         <div className="mb-5">
           <FormularioApertura inicial={aperturaEditada} editando ocupado={ocupado} onCancelar={() => setFormulario(null)} onGuardar={(valor) => guardarEdicion(aperturaEditada, valor)} />
         </div>
       )}
 
-      {cargando ? (
-        <p className="py-8 text-center text-sm text-gray-400">Cargando aperturas TEST...</p>
-      ) : aperturas.length === 0 ? (
+      {estadoCalendario === 'cargando' ? (
+        <p role="status" className="py-8 text-center text-sm text-gray-600">Cargando aperturas TEST…</p>
+      ) : estadoCalendario === 'error' ? (
+        <p role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-800">No se pudo leer el calendario. {errorLectura}</p>
+      ) : estadoCalendario === 'vacia' ? (
         <div className="rounded-xl bg-white p-6 text-center text-sm text-gray-500 shadow-sm">
-          No hay aperturas. Si la hoja aún no existe, ejecuta primero la preparación manual en Apps Script TEST.
+          No hay aperturas registradas.
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -319,17 +334,20 @@ export default function CalendarioAperturasAdmin() {
                 </div>
                 <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">{ETIQUETA_ESTADO[apertura.estado_apertura]}</span>
               </div>
+              {ahora && (apertura.estado_apertura === 'activa' || apertura.estado_apertura === 'programada') &&
+                vigenciaApertura(apertura, ahora) === 'vencida' &&
+                <p className="mt-2 rounded bg-amber-50 p-2 text-sm text-amber-900">Vencida. Estado guardado: {ETIQUETA_ESTADO[apertura.estado_apertura]}.</p>}
               <dl className="mt-4 space-y-1.5 text-sm text-gray-600">
                 <div className="flex justify-between gap-3"><dt>Horario</dt><dd>{formatearHorarioApertura(apertura.hora_inicio, apertura.hora_termino)}</dd></div>
                 <div className="flex justify-between gap-3"><dt>Lugar</dt><dd className="text-right">{apertura.lugar || 'Pendiente'}</dd></div>
                 <div className="flex justify-between gap-3"><dt>Cierre pedidos</dt><dd>{formatearCierreApertura(apertura.cierre_pedidos_anticipados)}</dd></div>
-                <div className="flex justify-between gap-3"><dt>Pedidos anticipados</dt><dd>{apertura.pedidos_anticipados_estado}</dd></div>
-                <div className="flex justify-between gap-3"><dt>Modo presencial</dt><dd>{apertura.modo_presencial_estado}</dd></div>
+                <div className="flex justify-between gap-3"><dt>Pedidos anticipados (configuración)</dt><dd>{apertura.pedidos_anticipados_estado.replaceAll('_', ' ')}</dd></div>
+                <div className="flex justify-between gap-3"><dt>Venta presencial (configuración)</dt><dd>{apertura.modo_presencial_estado}</dd></div>
               </dl>
               <div className="mt-4 flex flex-wrap gap-2 border-t border-gray-100 pt-4">
                 {tiene('productos:gestionar') && <button onClick={() => setOfertaId(ofertaId === apertura.apertura_id ? null : apertura.apertura_id)} className="rounded-md border border-gray-200 px-3 py-2 text-sm text-primary-dark" aria-expanded={ofertaId === apertura.apertura_id}>Productos especiales</button>}
-                <button onClick={() => setFormulario(apertura.apertura_id)} disabled={ocupado} className="rounded-md border border-gray-200 px-3 py-2 text-sm text-primary-dark hover:bg-gray-50 disabled:opacity-50">Editar</button>
-                {apertura.estado_apertura !== 'cerrada' && apertura.estado_apertura !== 'cancelada' && (
+                {puedeEditar && <button onClick={() => setFormulario(apertura.apertura_id)} disabled={ocupado} className="rounded-md border border-gray-200 px-3 py-2 text-sm text-primary-dark hover:bg-gray-50 disabled:opacity-50">Editar</button>}
+                {puedeEditar && apertura.estado_apertura !== 'cerrada' && apertura.estado_apertura !== 'cancelada' && (
                   <button onClick={() => cerrar(apertura)} disabled={ocupado} className="rounded-md border border-red-200 px-3 py-2 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50">Cerrar apertura</button>
                 )}
               </div>

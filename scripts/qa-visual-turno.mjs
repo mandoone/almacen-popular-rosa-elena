@@ -17,6 +17,8 @@ process.env.NEXT_PUBLIC_APP_ENV='test';process.env.NODE_ENV='development';proces
 process.env.ADMIN_SESSION_SECRET=secret;process.env.ADMIN_SESSION_SECRET_VERSION='v1';process.env.ADMIN_USERS_JSON='base64url:'+Buffer.from(JSON.stringify([{actor_id:actor,nombre:'ENSAYO-TEST visual',rol:'administracion',active:true,session_version:1,password_hash:'pbkdf2-sha256$310000$'+randomBytes(24).toString('base64url')+'$'+randomBytes(32).toString('base64url')}])).toString('base64url');
 process.env.ADMIN_LEGACY_RECOVERY_ENABLED='false';process.env.GOOGLE_SCRIPT_PEDIDOS_URL_TEST='https://script.google.com/macros/s/LOCAL_VISUAL_TURNO/exec';process.env.GOOGLE_SCRIPT_ADMIN_TOKEN_TEST=token;
 const c=await crearEscenarioCompra(),x=c.contexto,Hoja=c.productos.constructor;
+const preEntrega = process.argv.includes('--pre-entrega');
+const idApertura = 'APE-20260924';
 x.SPREADSHEET_ID='1U1nj_DKExmMV3pOA50JprcQ2d4TOQqb-4ORaJUagEoM';x.ADMIN_TOKEN=token;
 x.ContentService={MimeType:{JSON:'application/json'},createTextOutput:t=>({setMimeType(){return this;},getContent:()=>t})};
 for(const n of ['GASTOS_EXTRA','CAJA_COMPRA'])c.hojas[n]=new Hoja(n,[...x.COLUMNAS_FASE_7_8[n]],[],c.control);
@@ -24,7 +26,30 @@ c.hojas.CIERRES_CAJA=new Hoja('CIERRES_CAJA',[...x.COLUMNAS_CIERRES_CAJA_TURNO],
 for(const n of ['VENTAS','DETALLE_VENTAS'])c.hojas[n]=new Hoja(n,[...x.COLUMNAS_VENTA_PRESENCIAL[n],'idempotency_key','payload_hash'],[],c.control);
 const ps=objetos(c.productos).map((p,i)=>({...p,id_producto:i?'PROD-TEST-VISUAL-G':'PROD-TEST-VISUAL-U',nombre:i?'ENSAYO-TEST Arroz granel':'ENSAYO-TEST Unidad QA',familia_id:'',marca:'QA interna',precio_venta:i?1350:1000,precio_costo:i?250:600,stock_actual:i?10.8:8,modo_venta:i?'GRANEL':'UNIDAD',gramos_referencia:i?1000:0,gramos_unidad_stock:i?250:0,contenido_unidad:i?'g':'unidad',contenido_cantidad:i?250:1}));
 c.productos.filas=ps.map(p=>c.productos.headers.map(h=>p[h]??''));
-x.obtenerResumenApertura_=()=>({apertura_id:'APE-20260924',total_pedidos_anticipados:0,total_ventas_presenciales:2203,total_general:2203,cantidad_pedidos_anticipados:0,cantidad_ventas_presenciales:1,total_pendiente_pago:0,cantidad_pendientes_pago:0,total_cancelado:1203,cantidad_cancelados:1,total_cobrado:2203,total_efectivo_esperado:2203,total_transferencia:0,total_efectivo_al_retirar:0,advertencias:[]});
+x.obtenerResumenApertura_=(aperturaId=idApertura)=>({apertura_id:aperturaId,total_pedidos_anticipados:0,total_ventas_presenciales:2203,total_general:2203,cantidad_pedidos_anticipados:0,cantidad_ventas_presenciales:1,total_pendiente_pago:0,cantidad_pendientes_pago:0,total_cancelado:1203,cantidad_cancelados:1,total_cobrado:2203,total_efectivo_esperado:2203,total_transferencia:0,total_efectivo_al_retirar:0,advertencias:[]});
+if (preEntrega) {
+ const aperturas = c.hojas.APERTURAS;
+ aperturas.filas[0][aperturas.headers.indexOf('modo_presencial_estado')] = 'activo';
+ aperturas.filas.push(aperturas.headers.map(h => ({
+   apertura_id:'APE-20261028',fecha_apertura:'2026-10-28',hora_inicio:'11:00',hora_termino:'15:00',
+   lugar:'Local de prueba',cierre_pedidos_anticipados:'2026-10-27T23:59',estado_apertura:'cerrada',
+   pedidos_anticipados_estado:'cerrado',modo_presencial_estado:'cerrado',
+ })[h] ?? ''));
+ const familias = c.hojas.FAMILIAS_PRODUCTO;
+ familias.filas = [familias.headers.map(h => ({
+   ...c.economico,familia_id:'FAM-QA-VISUAL-LECTURA',activo:'NO',nombre_publico:'Cloro QA EconÃ³mico',
+ })[h] ?? '')];
+ const cierres = c.hojas.CIERRES_CAJA;
+ cierres.filas.push(cierres.headers.map(h => ({
+   apertura_id:'APE-20261028',cierre_id:'CIE-QA-VISUAL',estado_cierre:'CONFIRMADA',
+   fecha_hora:'2026-10-28T15:30',responsable:actor,efectivo_esperado:2203,efectivo_contado:2203,diferencia:0,
+ })[h] ?? ''));
+ const caja = c.hojas.CAJA_COMPRA;
+ caja.filas.push(caja.headers.map(h => ({
+   caja_compra_id:'CAJ-QA-VISUAL',fecha_hora:'2026-09-17T14:27',saldo_cuenta:10000,efectivo_disponible:5000,
+   presupuesto_confirmado:4000,presupuesto_calculado:13250,
+ })[h] ?? ''));
+}
 const cookie=await makeSessionToken(secret,{actor_id:actor,nombre:'ENSAYO-TEST visual',rol:'administracion',session_version:1,secret_version:'v1'});
 globalThis.fetch=async(input,init={})=>{
  const u=new URL(typeof input==='string'?input:input.url??String(input));

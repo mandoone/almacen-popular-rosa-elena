@@ -1,12 +1,14 @@
 # PROJECT_STATE.md — Estado vivo del proyecto
 
-La cuenta personal `omar-test` tiene credencial preparada en privado y un mecanismo complementario para Preview TEST. Su activación requiere publicación y primer login comprobado. [Procedimiento de activación](operativa/ACTIVACION_CUENTAS_TEST.md).
+## Revisión previa a entrega — 28–29/11/2026
+
+Omar confirmó el ingreso de `omar-test` a Preview TEST, la identidad, los permisos de Administración y el logout. Queda pendiente su turno humano. La revisión de Chrome del 28/11 y el contraste de solo lectura originaron las correcciones de navegación, vigencia de aperturas y estados de lectura. El 29/11 Omar revisó el diff y autorizó la publicación exclusiva en Preview TEST. Los dos proyectos vinculados usan `main` para Production. La rama operativa tiene publicación manual en el proyecto TEST para mantener el aislamiento. F10 conserva su estado. [Evidencia y correcciones](operativa/REVISION_PRE_ENTREGA_TEST_2026-11-28.md).
 
 ## Continuidad 24/11/2026 — respuesta equipo y entrega
 
 Respuesta del equipo recibida el 11/11 por Nadia, confirmada por Omar: tres identidades Económico completas (PROD-033 Excell 1L, PROD-023 Reyes 900ml, PROD-044 Excell 900ml), PROD-048 Excell sin volumen. Criterio general de marcas coexistentes y agrupación según precio confirmado; convivencia específica y política por grupo aún no acreditadas. [Acta vigente](operativa/RESPUESTAS_EQUIPO_CATALOGO_C7_2026-11-11.md) · [entrada JSON](operativa/C7_RESPUESTAS_NADIA_2026-11-11.json). Ingesta preparada, dry-run ampliado pendiente de ejecutar; no migración. Las consultas Nadia anteriores de este documento son historia. Fotos Carolina, conteo, costos/saldos y F10 siguen pendientes.
 
-Objetivo entrega 01/12 condicionado a gates. Omar confirmó que la página pública Preview carga en Chrome; /admin/login muestra credenciales inválidas con admin y con usuario vacío. Según informe Codex, acceso individual TEST pendiente y registro actual secreto sin respaldo vigente localizado; preservar registro antes de alta omar-test. Continuar con primer turno personal, correcciones críticas y preparación del corte. HEAD técnico e020908, CI verde, Preview READY, TEST v26; no repetir E2E ni promover Production.
+Objetivo de entrega 01/12 condicionado a las validaciones. El acceso antiguo fallaba el 24/11; el acceso personal validado el 28/11 está registrado arriba. El cierre técnico de octubre acreditó Apps Script TEST v26. Continuar con el primer turno personal y la preparación del corte. [Procedimiento de acceso personal](operativa/ACTIVACION_CUENTAS_TEST.md).
 
 ## Sprint Operación TEST usable —28/10/2026, cierre técnico TEST
 

@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
+import FiltroRegistrosAdmin from './FiltroRegistrosAdmin';
+import { coincideFiltroRegistros, ETIQUETA_POLITICA_MARCA, textoOperativoVisible, type FiltroRegistros } from '@/lib/fase9/lecturaOperativa';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import AdminFase78Nav from './AdminFase78Nav';
 import { useSesionAdmin } from '@/lib/fase9/useSesionAdmin';
 import { solicitarAdmin, pesos, valorOperativo } from '@/lib/fase8/clienteAdmin';
 import type { FamiliaProducto, SkuFamilia, ContextoDisponibilidadFamilia } from '@/lib/familiasProducto';
@@ -45,7 +46,8 @@ const mensajes: Record<string, string> = {
 };
 const describirHallazgo = (codigo: string) => mensajes[codigo] ?? `Revisar ${codigo.toLowerCase().replaceAll('_', ' ')}.`;
 export default function FamiliasSimulador() {
-  const { tiene } = useSesionAdmin(), autorizado = tiene('productos:gestionar');
+  const { tiene, estadoSesion } = useSesionAdmin(), autorizado = tiene('productos:gestionar');
+  const [filtro, setFiltro] = useState<FiltroRegistros>('comerciales');
   const [lectura, setLectura] = useState<LecturaShadow | null>(null), [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false), [apertura, setApertura] = useState('');
   const [mapa, setMapa] = useState('[]'), [formato, setFormato] = useState<'JSON' | 'CSV'>('JSON');
@@ -65,9 +67,11 @@ export default function FamiliasSimulador() {
     try { setResultado(validarMapaPropuesto(leerMapaPropuesto(mapa, formato), lectura.familias, lectura.skus, lectura.contexto)); }
     catch (e) { setErrorMapa(e instanceof Error ? e.message : 'Mapa inválido.'); }
   }
+  if (estadoSesion === 'cargando') return <p role="status" className="p-6">Verificando permisos…</p>;
+  if (estadoSesion === 'error') return null;
   if (!autorizado) return <main className="mx-auto max-w-6xl p-6">Se requiere administración de productos TEST.</main>;
-  return <main className="mx-auto max-w-6xl space-y-6 p-6">
-    <AdminFase78Nav />
+  const visibles = lectura?.catalogo.filter((f) => coincideFiltroRegistros(f.oferta.familia_id, filtro)) ?? [];
+  return <main className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
     <h1 className="font-heading text-3xl text-primary-dark">Simulador de familias · TEST</h1>
     <p>Solo lectura. La tienda sigue por SKU. Esta vista no reserva stock ni guarda el mapa propuesto.</p>
     <Link href="/admin/familias" className="inline-block text-primary-dark underline">Volver a familias y SKU</Link>
@@ -76,25 +80,26 @@ export default function FamiliasSimulador() {
       <label className="min-w-60">Apertura para disponibilidad <input className={inputClass} value={apertura} onChange={e => setApertura(e.target.value)} placeholder="APE-AAAAMMDD (opcional)" /></label>
       <button disabled={ocupado} className="rounded border px-4 py-2">{ocupado ? 'Leyendo…' : 'Actualizar lectura'}</button>
     </form>
-    <p role="status" aria-live="polite">{error || (lectura ? `Lectura: ${lectura.lectura_en}. Diagnóstico; la confirmación debe volver a validar stock y apertura.` : ocupado ? 'Cargando TEST…' : '')}</p>
+    <p role={error ? 'alert' : 'status'}>{error || (lectura ? `Lectura: ${lectura.lectura_en}. Diagnóstico; la confirmación debe volver a validar stock y apertura.` : ocupado ? 'Cargando TEST…' : '')}</p>
     {lectura && <>
       <section aria-labelledby="ofertas-shadow"><h2 id="ofertas-shadow" className="mb-3 text-xl font-semibold">Oferta pública simulada</h2>
-        {!lectura.catalogo.length && <p>No hay familias cargadas.</p>}
-        <div className="grid gap-4 sm:grid-cols-2">{lectura.catalogo.map((f, n) => <article key={`${f.oferta.familia_id}-${n}`} className="min-w-0 rounded-xl border bg-white p-4">
-          <h3 className="font-semibold">{f.oferta.nombre_publico}</h3>
+        <FiltroRegistrosAdmin filtro={filtro} cambiar={setFiltro} />
+        {!visibles.length && <p className="mt-3">No hay familias para este filtro.</p>}
+        <div className="mt-3 grid gap-4 sm:grid-cols-2">{visibles.map((f, n) => <article key={`${f.oferta.familia_id}-${n}`} className="min-w-0 rounded-xl border bg-white p-4">
+          <h3 className="font-semibold">{textoOperativoVisible(f.oferta.nombre_publico)}</h3>
           <p className="break-all text-sm text-gray-600">Familia: {f.oferta.familia_id}</p>
           <p>{f.oferta.presentacion_publica}</p>
-          <p className="text-sm">Política de marca: {f.oferta.politica_marca === 'VARIABLE' ? 'VARIABLE · marca omitida en la oferta' : f.oferta.politica_marca === 'EXPLICITA' ? 'EXPLICITA · marca pública definida' : 'NO_APLICA · sin marca pública'}</p>
+          <p className="text-sm">Política de marca: {ETIQUETA_POLITICA_MARCA[f.oferta.politica_marca]}</p>
           {f.oferta.politica_marca === 'EXPLICITA' && <p>Marca: {f.oferta.marca_publica}</p>}
           <p>{f.oferta.precio_venta === null ? 'Precio inválido' : pesos(f.oferta.precio_venta)}{f.oferta.modo_venta === 'GRANEL' ? ` por ${f.oferta.gramos_referencia} g` : ''}</p>
           <p className="font-medium">{f.disponible ? 'Disponible' : 'Agotado'}{f.oferta.activo === 'NO' ? ' · Familia inactiva' : ''}</p>
           <ImagenOfertaShadow key={`${f.oferta.familia_id}-${imagenConMarca[f.oferta.familia_id]?'marca':'familia'}-${f.imagen_publica.url??''}`} imagen={imagenConMarca[f.oferta.familia_id]
             ? resolverImagenPublicaFamiliaC7({...f.oferta,imagen_url:'/simulacion-local/sku-con-marca.png'}, {familia_id:f.oferta.familia_id,imagen_url:'/simulacion-local/sku-con-marca.png',clasificacion:'NO_APTA_VARIABLE_MARCA_VISIBLE',evidencia:'Prueba local explícita de foto de marca; no imagen real ni escritura.',marca_visible:'Marca sintética'})
-            : f.imagen_publica} />
+            : { ...f.imagen_publica, nombre_publico: textoOperativoVisible(f.imagen_publica.nombre_publico) }} />
           {f.oferta.politica_marca==='VARIABLE'&&<label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={!!imagenConMarca[f.oferta.familia_id]} onChange={e=>setImagenConMarca({...imagenConMarca,[f.oferta.familia_id]:e.target.checked})} />Simular foto de SKU con marca · solo local</label>}
           <details className="mt-3"><summary className="cursor-pointer">Identidad física y stock interno</summary>
             <p className="my-2">Auditoría interna · agregado elegible: {valorOperativo(f.stock_agregado_interno)} {f.unidad_stock_interna}. La oferta solo indica Disponible/Agotado.</p>
-            <div className="overflow-x-auto"><table className="w-full text-left text-sm"><caption className="sr-only">SKU de {f.oferta.nombre_publico}</caption>
+            <div className="overflow-x-auto"><table className="w-full text-left text-sm"><caption className="sr-only">SKU de {textoOperativoVisible(f.oferta.nombre_publico)}</caption>
               <thead><tr>{['SKU', 'Marca física', 'Presentación', 'Contenido', 'Stock nativo', 'Equivalente', 'Elegible'].map(t => <th key={t} scope="col" className="p-2">{t}</th>)}</tr></thead>
               <tbody>{f.sku_integrantes.map((s, i) => <tr key={`${s.producto_id}-${i}`} className="border-t">
                 <td className="p-2">{s.producto_id}</td><td className="p-2">{s.marca || 'Sin dato'}</td><td className="p-2">{s.presentacion || 'Sin dato'}</td>

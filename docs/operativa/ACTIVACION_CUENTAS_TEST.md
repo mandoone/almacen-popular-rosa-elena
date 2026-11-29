@@ -4,6 +4,8 @@
 
 Omar autorizó un registro complementario para `omar-test` el 24/11/2026. `ADMIN_USERS_JSON` es el registro original y debe preservarse. Configurar `ADMIN_USERS_PREVIEW_ADDITIONAL_JSON` como secreto exclusivo de Preview y de `feature/fase-3a-operativa`. El complemento contiene una sola cuenta, con actor `omar-test` y rol `administracion`. Se habilita cuando la app declara TEST y Vercel identifica tanto el destino Preview como la rama exacta. El login y el middleware consultan el mismo registro.
 
+El 28/11/2026 Omar confirmó el ingreso personal, la identidad, los permisos y el logout de `omar-test` en Preview TEST. El siguiente hito es el turno humano administrativo, separado de la validación de acceso. [Auditoría previa a la entrega](REVISION_PRE_ENTREGA_TEST_2026-11-28.md).
+
 Se requiere un registro original válido. Si el complemento es inválido, excede la capacidad o repite un actor del original, se descarta y se preserva el acceso existente. Un duplicado se opera desde el registro original, con su rol, clave y versión actuales. El acceso legacy se bloquea en ese Preview aun cuando exista una configuración antigua de recuperación. Para revocar la cuenta complementaria, desactivarla e incrementar `session_version`, o retirar su secreto y publicar un nuevo Preview. El control de URLs históricas se aplica conforme al procedimiento de revocación.
 
 El complemento guarda la versión normal de la cuenta. Para las sesiones de esa cuenta, el servidor usa un rango numérico separado. Así un cambio de registro invalida la sesión anterior aunque coincidan actor, rol y versión guardada.

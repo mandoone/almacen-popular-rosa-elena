@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
+import NavegacionAdmin from '@/components/admin/NavegacionAdmin';
 
 export const metadata: Metadata = {
   title: 'Administración',
@@ -6,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function AdminLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return children;
+  return <><Suspense fallback={null}><NavegacionAdmin /></Suspense>{children}</>;
 }

@@ -2,7 +2,7 @@ import {
   normalizarAperturaAdminRespuesta,
   type AperturaAdmin,
 } from './adminAperturas.ts';
-import { compararFechaHora } from './aperturas.ts';
+import { vigenciaApertura } from './aperturas.ts';
 import { obtenerEntornoAplicacion } from '../env.ts';
 
 export interface AperturaPublicaPedidos {
@@ -27,6 +27,16 @@ const FECHA_RE = /^\d{4}-\d{2}-\d{2}$/;
 const HORA_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const FECHA_HORA_RE = /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/;
 
+const FORMATO_SANTIAGO = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Santiago',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
 export function pedidosAnticipadosConCalendarioHabilitados(
   entorno: string | undefined
 ): boolean {
@@ -38,18 +48,21 @@ export function pedidosAnticipadosConCalendarioHabilitados(
  * los valores de Sheets a Date ni aplicarles un segundo desplazamiento horario.
  */
 export function fechaHoraSantiago(ahora = new Date()): string {
-  const partes = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Santiago',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(ahora);
+  const partes = FORMATO_SANTIAGO.formatToParts(ahora);
   const valor = (tipo: Intl.DateTimeFormatPartTypes) =>
     partes.find((parte) => parte.type === tipo)?.value ?? '';
   return `${valor('year')}-${valor('month')}-${valor('day')}T${valor('hour')}:${valor('minute')}`;
+}
+
+export function puedePedirEnApertura(apertura: AperturaPublicaPedidos, ahora: string): boolean {
+  const vigencia = vigenciaApertura({
+    fecha_apertura: apertura.fecha_apertura,
+    hora_inicio: apertura.horario.inicio,
+    hora_termino: apertura.horario.termino,
+  }, ahora);
+  return FECHA_HORA_RE.test(ahora) && FECHA_HORA_RE.test(apertura.cierre_pedidos_anticipados) &&
+    ahora <= apertura.cierre_pedidos_anticipados &&
+    (vigencia === 'por_iniciar' || vigencia === 'en_horario');
 }
 
 function tieneFormatoPublicable(apertura: AperturaAdmin): boolean {
@@ -90,7 +103,7 @@ export function seleccionarAperturaActivaParaPedidos(
       tieneFormatoPublicable(apertura) &&
       apertura.estado_apertura === 'activa' &&
       apertura.pedidos_anticipados_estado === 'activo' &&
-      compararFechaHora(fechaActual, apertura.cierre_pedidos_anticipados) <= 0
+      puedePedirEnApertura(aAperturaPublica(apertura), fechaActual)
     );
 
   if (candidatas.length === 0) return { tipo: 'no_disponible' };

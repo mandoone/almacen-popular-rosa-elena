@@ -9,7 +9,9 @@ import {
   formatearFechaApertura,
   formatearHorarioApertura,
 } from '@/lib/fase3b/adminAperturas';
-import type { AperturaPublicaPedidos } from '@/lib/fase3b/pedidosAnticipados';
+import { fechaHoraSantiago, puedePedirEnApertura, type AperturaPublicaPedidos } from '@/lib/fase3b/pedidosAnticipados';
+import { useHoraSantiago } from '@/lib/fase3b/useHoraSantiago';
+import { estadoLecturaLista } from '@/lib/fase9/lecturaOperativa';
 import {
   descripcionFormatoVenta,
   esProductoGranel,
@@ -142,12 +144,12 @@ function CarritoPanel({
                 {referenciaPrecio(producto, producto.precio)}
               </p>
             </div>
-            {esGranel(producto) ? <div className="order-3 w-full"><CantidadGranel nombre={producto.nombre} cantidad={cantidad} precio={producto.precio} gramosReferencia={Number(producto.gramos_referencia)} onCantidad={g => onCantidad(producto, g)} /></div> : <div className="flex items-center gap-1 shrink-0">
+            {esGranel(producto) ? <div className="order-3 w-full"><CantidadGranel nombre={producto.nombre} cantidad={cantidad} precio={producto.precio} gramosReferencia={Number(producto.gramos_referencia)} soloReducir={!pedidoHabilitado} onCantidad={g => onCantidad(producto, g)} /></div> : <div className="flex items-center gap-1 shrink-0">
               <button
                 type="button"
                 onClick={() => onReducir(producto.id)}
                 aria-label={`Quitar una unidad de ${producto.nombre}`}
-                className="w-7 h-7 rounded-full bg-primary-light text-primary-dark font-bold text-sm flex items-center justify-center hover:bg-primary hover:text-white transition-colors"
+                className="w-7 h-7 rounded-full bg-primary-light text-primary-dark font-bold text-sm flex items-center justify-center enabled:hover:bg-primary enabled:hover:text-white transition-colors disabled:opacity-50"
               >
                 −
               </button>
@@ -156,9 +158,10 @@ function CarritoPanel({
               </span>
               <button
                 type="button"
+                disabled={!pedidoHabilitado}
                 onClick={() => onAgregar(producto)}
                 aria-label={`Agregar una unidad de ${producto.nombre}`}
-                className="w-7 h-7 rounded-full bg-primary-light text-primary-dark font-bold text-sm flex items-center justify-center hover:bg-primary hover:text-white transition-colors"
+                className="w-7 h-7 rounded-full bg-primary-light text-primary-dark font-bold text-sm flex items-center justify-center enabled:hover:bg-primary enabled:hover:text-white transition-colors disabled:opacity-50"
               >
                 +
               </button>
@@ -230,8 +233,10 @@ export default function TiendaPage() {
   const [productos, setProductos] = useState<Producto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [contextoCatalogo, setContextoCatalogo] = useState<string | null>(null);
   const [intentoCatalogo, setIntentoCatalogo] = useState(0);
   const [carrito, setCarrito] = useState<ItemCarrito[]>([]);
+  const [carritoHidratado, setCarritoHidratado] = useState(false);
   const [nombre, setNombre] = useState('');
   const [telefono, setTelefono] = useState('');
   const [carritoAbierto, setCarritoAbierto] = useState(false);
@@ -242,24 +247,41 @@ export default function TiendaPage() {
   const intentoCreacion = useRef<IntentoCreacionPedido | null>(null);
   const [cargandoApertura, setCargandoApertura] = useState(usaCalendarioTest);
   const [errorApertura, setErrorApertura] = useState<string | null>(null);
+  const [intentoApertura, setIntentoApertura] = useState(0);
+  const ahora = useHoraSantiago(usaCalendarioTest);
+  const relojListo = Boolean(ahora);
+  const aperturaVigente = apertura && puedePedirEnApertura(apertura, ahora) ? apertura : null;
+  const aperturaId = aperturaVigente?.apertura_id ?? '';
+  const estadoCatalogo = estadoLecturaLista(loading, Boolean(error), productos.length);
+  const pedidoHabilitado = estadoCatalogo === 'lista' && contextoCatalogo === aperturaId &&
+    (!usaCalendarioTest || (!cargandoApertura && Boolean(aperturaVigente)));
+  const puedeAumentarAhora = () => pedidoHabilitado &&
+    (!usaCalendarioTest || Boolean(apertura && puedePedirEnApertura(apertura, fechaHoraSantiago())));
+
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem('carrito-almacen');
-      if (saved) setCarrito(JSON.parse(saved));
-    } catch {}
+      const items = saved ? JSON.parse(saved) : null;
+      if (Array.isArray(items)) setCarrito(items);
+    } catch {
+      // El catálogo sigue utilizable aunque el navegador bloquee el almacenamiento.
+    } finally {
+      setCarritoHidratado(true);
+    }
   }, []);
 
   useEffect(() => {
-    localStorage.setItem('carrito-almacen', JSON.stringify(carrito));
-  }, [carrito]);
+    if (!carritoHidratado) return;
+    try { localStorage.setItem('carrito-almacen', JSON.stringify(carrito)); } catch {}
+  }, [carrito, carritoHidratado]);
 
   useEffect(() => {
-    if (usaCalendarioTest && cargandoApertura) return;
+    if (usaCalendarioTest && (cargandoApertura || !relojListo)) return;
     const controller = new AbortController();
     setLoading(true);
     setError(null);
-    const query = apertura ? `?apertura_id=${encodeURIComponent(apertura.apertura_id)}` : '';
+    const query = aperturaId ? `?apertura_id=${encodeURIComponent(aperturaId)}` : '';
     fetch(`/api/productos${query}`, { signal: controller.signal, cache: 'no-store' })
       .then((res) => {
         if (!res.ok) throw new Error('No se pudo cargar el catálogo');
@@ -267,48 +289,56 @@ export default function TiendaPage() {
       })
       .then((data: Producto[]) => {
         if (controller.signal.aborted) return;
-        if (!data.length)
-          throw new Error('El catálogo está vacío o no tiene el formato esperado');
+        if (!Array.isArray(data)) throw new Error('El catálogo tiene un formato inesperado.');
         setProductos(data);
+        setContextoCatalogo(aperturaId);
+        if (!data.length || (usaCalendarioTest && !aperturaId)) return;
         setCarrito((actual) => actual.flatMap((item) => {
           const vigente = data.find((p) => p.id === item.producto.id);
           return vigente && item.producto.modo_venta === vigente.modo_venta ? [{ producto: vigente, cantidad: item.cantidad }] : [];
         }));
       })
       .catch((err) => {
-        if (err instanceof Error && err.name === 'AbortError') return;
+        if (controller.signal.aborted) return;
         setError(err instanceof Error ? err.message : 'No se pudo cargar el catálogo');
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [intentoCatalogo, apertura, cargandoApertura, usaCalendarioTest]);
+  }, [intentoCatalogo, aperturaId, cargandoApertura, usaCalendarioTest, relojListo]);
 
   useEffect(() => {
     if (!usaCalendarioTest) return;
-    fetch('/api/aperturas/relevante', { cache: 'no-store' })
+    const controller = new AbortController();
+    setCargandoApertura(true);
+    setErrorApertura(null);
+    fetch('/api/aperturas/relevante', { cache: 'no-store', signal: controller.signal })
       .then(async (res) => {
         const json = await res.json().catch(() => null);
         if (!res.ok || !json?.ok) {
           throw new Error(json?.error || 'No se pudo consultar la apertura activa.');
         }
-        setApertura(json.data?.apertura ?? null);
+        if (!controller.signal.aborted) setApertura(json.data?.apertura ?? null);
       })
       .catch((err) => {
+        if (controller.signal.aborted) return;
         setApertura(null);
         setErrorApertura(err instanceof Error ? err.message : 'Calendario no disponible.');
       })
-      .finally(() => setCargandoApertura(false));
-  }, [usaCalendarioTest]);
+      .finally(() => { if (!controller.signal.aborted) setCargandoApertura(false); });
+    return () => controller.abort();
+  }, [intentoApertura, usaCalendarioTest]);
 
   const cantidadEnCarrito = (id: string) =>
     carrito.find((i) => i.producto.id === id)?.cantidad ?? 0;
 
   const establecerCantidad = (producto: Producto, cantidad: number) => {
+    if (cantidad > cantidadEnCarrito(producto.id) && !puedeAumentarAhora()) return;
     setCarrito(prev => [...prev.filter(i => i.producto.id !== producto.id), ...(cantidad > 0 ? [{producto, cantidad}] : [])]);
   };
   const agregar = (producto: Producto) => {
+    if (!puedeAumentarAhora()) return;
     setCarrito((prev) => {
       const existe = prev.find((i) => i.producto.id === producto.id);
       if (existe)
@@ -344,7 +374,7 @@ export default function TiendaPage() {
 
   const enviarPedido = async () => {
     if (enviando) return;
-    if (usaCalendarioTest && !apertura) {
+    if (!puedeAumentarAhora()) {
       alert('No hay una apertura activa con pedidos anticipados disponibles.');
       return;
     }
@@ -439,7 +469,7 @@ export default function TiendaPage() {
     onVaciar: vaciarCarrito,
     onEnviar: enviarPedido,
     enviando,
-    pedidoHabilitado: !usaCalendarioTest || Boolean(apertura),
+    pedidoHabilitado,
   };
 
   return (
@@ -464,28 +494,31 @@ export default function TiendaPage() {
           {usaCalendarioTest && (
             <div className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm">
             {cargandoApertura ? (
-              <span>Consultando próxima apertura...</span>
-            ) : apertura ? (
+              <span role="status">Consultando próxima apertura…</span>
+            ) : aperturaVigente ? (
               <>
                 <span className="font-semibold">
-                  Próxima apertura: {formatearFechaApertura(apertura.fecha_apertura)}
+                  Próxima apertura: {formatearFechaApertura(aperturaVigente.fecha_apertura)}
                 </span>
                 <span aria-hidden="true">·</span>
                 <span>
-                  {formatearHorarioApertura(apertura.horario.inicio, apertura.horario.termino)}
+                  {formatearHorarioApertura(aperturaVigente.horario.inicio, aperturaVigente.horario.termino)}
                 </span>
                 <span aria-hidden="true">·</span>
                 <span>
                   Pedidos hasta{' '}
-                  {formatearCierreApertura(apertura.cierre_pedidos_anticipados)}
+                  {formatearCierreApertura(aperturaVigente.cierre_pedidos_anticipados)}
                 </span>
               </>
             ) : (
-              <span>
-                {errorApertura
-                  ? 'Pedidos anticipados no disponibles.'
-                  : 'No hay una apertura activa con pedidos anticipados disponibles.'}
-              </span>
+              <div>
+                <p role={errorApertura ? 'alert' : 'status'}>{errorApertura
+                  ? 'No pudimos consultar el calendario. El catálogo sigue disponible para consulta.'
+                  : 'No hay una apertura activa con pedidos anticipados disponibles.'}</p>
+                <button type="button" className="mt-1 font-semibold underline" onClick={() => setIntentoApertura((n) => n + 1)}>
+                  Actualizar disponibilidad
+                </button>
+              </div>
             )}
             </div>
           )}
@@ -497,8 +530,8 @@ export default function TiendaPage() {
         <div className="max-w-7xl mx-auto flex flex-col lg:flex-row gap-8 items-start">
           {/* Grid de productos */}
           <div className="flex-1 min-w-0">
-            {loading && (
-              <div className="flex flex-col items-center justify-center py-24 gap-4">
+            {estadoCatalogo === 'cargando' && (
+              <div role="status" className="flex flex-col items-center justify-center py-24 gap-4">
                 <svg
                   className="animate-spin w-10 h-10 text-primary"
                   xmlns="http://www.w3.org/2000/svg"
@@ -512,9 +545,9 @@ export default function TiendaPage() {
               </div>
             )}
 
-            {error && (
+            {estadoCatalogo === 'error' && (
               <div className="flex flex-col items-center justify-center py-24 gap-3 text-center">
-                <p className="text-red-600 font-semibold text-lg">No se pudo cargar el catálogo</p>
+                <p role="alert" className="text-red-600 font-semibold text-lg">No se pudo cargar el catálogo</p>
                 <p className="text-gray-500 text-sm">{error}</p>
                 <button
                   type="button"
@@ -526,7 +559,8 @@ export default function TiendaPage() {
               </div>
             )}
 
-            {!loading && !error && (
+            {estadoCatalogo === 'vacia' && <p role="status" className="py-8 text-gray-600">No hay productos publicados en el catálogo.</p>}
+            {estadoCatalogo === 'lista' && (
               <>
                 {/* Buscador */}
                 <div className="w-full max-w-md mx-auto mb-6 relative">
@@ -631,12 +665,13 @@ export default function TiendaPage() {
                       <p className="font-bold text-sm md:text-lg text-primary">
                         {referenciaPrecio(producto, producto.precio)}
                       </p>
-                      {esGranel(producto) ? <CantidadGranel nombre={producto.nombre} cantidad={cantidad} precio={producto.precio} gramosReferencia={Number(producto.gramos_referencia)} onCantidad={g => establecerCantidad(producto,g)} /> : cantidad === 0 ? (
+                      {esGranel(producto) ? <CantidadGranel nombre={producto.nombre} cantidad={cantidad} precio={producto.precio} gramosReferencia={Number(producto.gramos_referencia)} soloReducir={!pedidoHabilitado} onCantidad={g => establecerCantidad(producto,g)} /> : cantidad === 0 ? (
                         <button
                           type="button"
+                          disabled={!pedidoHabilitado}
                           onClick={() => agregar(producto)}
                           aria-label={`Agregar ${producto.nombre} al pedido`}
-                          className="mt-auto bg-primary text-white rounded-md text-xs py-1.5 w-full font-medium hover:bg-primary-dark transition-colors"
+                          className="mt-auto bg-primary text-white rounded-md text-xs py-1.5 w-full font-medium enabled:hover:bg-primary-dark transition-colors disabled:opacity-50"
                         >
                           Agregar
                         </button>
@@ -646,7 +681,7 @@ export default function TiendaPage() {
                             type="button"
                             onClick={() => reducir(producto.id)}
                             aria-label={`Quitar una unidad de ${producto.nombre}`}
-                            className="w-9 h-9 rounded-full bg-primary-light text-primary-dark font-bold text-lg flex items-center justify-center hover:bg-primary hover:text-white transition-colors"
+                            className="w-9 h-9 rounded-full bg-primary-light text-primary-dark font-bold text-lg flex items-center justify-center enabled:hover:bg-primary enabled:hover:text-white transition-colors disabled:opacity-50"
                           >
                             −
                           </button>
@@ -655,9 +690,10 @@ export default function TiendaPage() {
                           </span>
                           <button
                             type="button"
+                            disabled={!pedidoHabilitado}
                             onClick={() => agregar(producto)}
                             aria-label={`Agregar una unidad de ${producto.nombre}`}
-                            className="w-9 h-9 rounded-full bg-primary-light text-primary-dark font-bold text-lg flex items-center justify-center hover:bg-primary hover:text-white transition-colors"
+                            className="w-9 h-9 rounded-full bg-primary-light text-primary-dark font-bold text-lg flex items-center justify-center enabled:hover:bg-primary enabled:hover:text-white transition-colors disabled:opacity-50"
                           >
                             +
                           </button>

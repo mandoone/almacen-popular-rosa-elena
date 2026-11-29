@@ -46,6 +46,7 @@ export function capacidadParaRuta(pathname: string, metodo = 'GET'): Capacidad |
 
   if (pathname === '/admin' || rutaEsODescendiente(pathname, '/admin/ventas')) return 'pedidos:ver';
   if (rutaEsODescendiente(pathname, '/admin/vendedor')) return 'venta_presencial:registrar';
+  if (pathname === '/admin/aperturas' && (method === 'GET' || method === 'HEAD')) return 'aperturas:ver';
   if (rutaEsODescendiente(pathname, '/admin/compras')) return 'compras:gestionar';
   if (rutaEsODescendiente(pathname, '/admin/gastos')) return 'gastos:gestionar';
   if (rutaEsODescendiente(pathname, '/admin/abastecimiento')) return 'abastecimiento:gestionar';

@@ -1,3 +1,13 @@
+export interface ResumenCajaTurnoLectura extends ResumenCajaTurno {
+ total_pedidos_anticipados: number;
+ total_ventas_presenciales: number;
+ total_general: number;
+ cantidad_pedidos_anticipados: number;
+ cantidad_ventas_presenciales: number;
+ total_cancelado: number;
+ cantidad_cancelados: number;
+ total_efectivo_al_retirar: number;
+}
 export interface ResumenCajaTurno {
  apertura_id:string;total_cobrado:number;total_efectivo_esperado:number;total_transferencia:number;
  total_pendiente_pago:number;cantidad_pendientes_pago:number;advertencias:string[];

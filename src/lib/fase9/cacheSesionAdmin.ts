@@ -13,10 +13,14 @@ let solicitudSesion: Promise<SesionAdminPublica | null> | null = null;
 
 export function obtenerSesionAdmin(fetchSesion: FetchSesion): Promise<SesionAdminPublica | null> {
   if (!solicitudSesion) {
-    solicitudSesion = fetchSesion().catch(() => {
-      solicitudSesion = null;
-      return null;
+    const solicitud = Promise.resolve().then(fetchSesion).then((sesion) => {
+      if (!sesion && solicitudSesion === solicitud) solicitudSesion = null;
+      return sesion;
+    }, (error: unknown) => {
+      if (solicitudSesion === solicitud) solicitudSesion = null;
+      throw error;
     });
+    solicitudSesion = solicitud;
   }
   return solicitudSesion;
 }

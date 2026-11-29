@@ -1,6 +1,5 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import AdminFase78Nav from '@/components/admin/AdminFase78Nav';
 import { useSesionAdmin } from '@/lib/fase9/useSesionAdmin';
 import type { ProductoAdmin } from '@/lib/appsScriptPedidos';
 import { solicitarAdmin } from '@/lib/fase8/clienteAdmin';
@@ -10,18 +9,31 @@ import { esGranel, formatoPeso } from '@/lib/granel';
 interface Plan { actor_id: string; sesion_id: string; lineas: LineaConteo[] }
 const input = 'mt-1 w-full rounded border bg-white p-2 text-sm';
 export default function InventarioPage() {
-  const { sesion, tiene } = useSesionAdmin();
+  const { sesion, tiene, estadoSesion } = useSesionAdmin();
   const [productos, setProductos] = useState<ProductoAdmin[]>([]), [busqueda, setBusqueda] = useState(''), [id, setId] = useState('');
   const [cantidad, setCantidad] = useState(''), [unidad, setUnidad] = useState<'unidad'|'g'|'kg'>('unidad'), [observacion, setObservacion] = useState('');
   const [revisado, setRevisado] = useState(false), [lineas, setLineas] = useState<LineaConteo[]>([]), [plan, setPlan] = useState<Plan | null>(null);
   const [completadas, setCompletadas] = useState<string[]>([]), [mensaje, setMensaje] = useState(''), [ocupado, setOcupado] = useState(false);
+  const [leyendo, setLeyendo] = useState(true), [errorLectura, setErrorLectura] = useState(false);
   const enCurso = useRef(false), sesionId = useRef('');
   const storage = sesion ? `inventario-test-v1-${sesion.actor_id}` : '';
-  async function cargar() { setProductos(await solicitarAdmin<ProductoAdmin[]>('/api/admin/productos')); }
+  async function cargar() {
+    setLeyendo(true);
+    setErrorLectura(false);
+    try {
+      const lista = await solicitarAdmin<ProductoAdmin[]>('/api/admin/productos');
+      if (!Array.isArray(lista)) throw new Error('Lectura de stock incompleta.');
+      setProductos(lista);
+    } catch {
+      setErrorLectura(true);
+    } finally {
+      setLeyendo(false);
+    }
+  }
   useEffect(() => {
     if (!sesion || !tiene('stock:ajustar')) return;
     sesionId.current = crypto.randomUUID().replaceAll('-', '');
-    void cargar().catch(() => setMensaje('No se pudo leer stock. No apliques un conteo sin lectura.'));
+    void cargar();
     try {
       const raw = sessionStorage.getItem(`inventario-test-v1-${sesion.actor_id}`);
       if (raw) {
@@ -35,8 +47,11 @@ export default function InventarioPage() {
     } catch { setMensaje('No se pudo recuperar la sesión de conteo. Conserva la pestaña y solicita revisión antes de repetir.'); }
   }, [sesion, tiene]);
   const actual = productos.find(p => p.id_producto === id);
+  if (estadoSesion === 'cargando') return <p role="status" className="p-6">Verificando permisos…</p>;
+  if (estadoSesion === 'error') return null;
   if (!tiene('stock:ajustar')) return <main className="p-6">Inventario requiere Operación o Administración.</main>;
   function agregar() {
+    if (leyendo || errorLectura) return;
     try {
       if (!actual || !revisado) throw new Error('Selecciona SKU y confirma que revisaste el conteo.');
       if (lineas.some(l => l.producto_id === id)) throw new Error('SKU ya incluido. Retira esa línea antes de volver a contar.');
@@ -75,7 +90,10 @@ export default function InventarioPage() {
     } catch (e) { setMensaje(e instanceof Error ? e.message : 'Respuesta incierta. Mantén el plan y consulta antes de reintentar.'); }
     finally { enCurso.current = false; setOcupado(false); }
   }
-  return <main className="mx-auto max-w-6xl space-y-5 px-4 py-8"><AdminFase78Nav /><h1 className="text-3xl font-bold text-primary-dark">Inventario físico · TEST</h1>
+  return <main className="mx-auto max-w-6xl space-y-5 px-4 py-8"><h1 className="text-3xl font-bold text-primary-dark">Inventario físico · TEST</h1>
+    {leyendo && <p role="status">Leyendo stock por producto…</p>}
+    {errorLectura && <p role="alert" className="text-red-800">No se pudo leer stock. <button type="button" onClick={() => void cargar()} className="underline">Reintentar</button></p>}
+    {!leyendo && !errorLectura && productos.length === 0 && <p role="status">No hay productos para contar.</p>}
     <p>Actor: {sesion?.nombre || sesion?.actor_id}. Conteo parcial: los SKU omitidos no cambian ni pasan a cero. No acredita stock físico F10 automáticamente.</p>
     <p role="status" className="break-words rounded bg-blue-50 p-3 text-sm">{mensaje || 'Selecciona un SKU, cuenta y revisa antes de aplicar.'}</p>
     {!plan && <section className="grid gap-3 rounded-xl border bg-white p-4 sm:grid-cols-2"><label>Buscar SKU<input className={input} value={busqueda} onChange={e=>setBusqueda(e.target.value)} /></label><label>SKU físico<select className={input} value={id} onChange={e=>{setId(e.target.value);const p=productos.find(p=>p.id_producto===e.target.value);setUnidad(p&&esGranel(p)?'kg':'unidad');setCantidad('');setRevisado(false);}}><option value="">Seleccionar</option>{productos.filter(p=>`${p.id_producto} ${p.nombre} ${p.marca??''}`.toLowerCase().includes(busqueda.toLowerCase())).map(p=><option key={p.id_producto} value={p.id_producto}>{p.id_producto} · {p.nombre} · {p.activo}</option>)}</select></label>

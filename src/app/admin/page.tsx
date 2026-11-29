@@ -1,11 +1,9 @@
 'use client';
+import { textoOperativoVisible } from '@/lib/fase9/lecturaOperativa';
 import { formatoDetalle } from '@/lib/granel';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { capacidadParaCambioPedido } from '@/lib/fase9/autorizacion';
-import Image from 'next/image';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
   ETIQUETA_ESTADO,
   esEstadoPedido,
@@ -18,9 +16,7 @@ import {
   obtenerDetalleAdminDemo,
 } from '@/lib/fase3a/adminDemo';
 import CalendarioAperturasDemo from './components/CalendarioAperturasDemo';
-import CalendarioAperturasAdmin from './components/CalendarioAperturasAdmin';
 import { useSesionAdmin } from '@/lib/fase9/useSesionAdmin';
-import { invalidarSesionAdmin } from '@/lib/fase9/cacheSesionAdmin';
 
 // Apps Script crea pedidos en `recibido`; solo la confirmación bajo lock los
 // mueve a `pendiente` y descuenta stock.
@@ -92,10 +88,8 @@ const ESTADO_PAGO_OPCIONES = [
 
 // ── PANEL ──────────────────────────────────────────────────────────────────────
 function AdminPanel({
-  onLogout,
   modoDemo,
 }: {
-  onLogout: () => void;
   modoDemo: boolean;
 }) {
   const { tiene } = useSesionAdmin(!modoDemo);
@@ -284,35 +278,6 @@ function AdminPanel({
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Navbar */}
-      <nav className="bg-white border-b border-primary-light sticky top-0 z-50">
-        <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Image src="/images/logo.png" alt="Logo" width={40} height={40} className="object-contain" />
-            <span className="font-serif text-primary-dark font-bold text-lg">Panel Admin</span>
-          </div>
-          <div className="flex items-center gap-4">
-            {!modoDemo && (
-              <>
-                {tiene('venta_presencial:registrar') && <Link href="/admin/vendedor" className="text-sm text-primary hover:text-primary-dark transition-colors">Vendedor</Link>}
-                {tiene('caja:gestionar') && <Link href="/admin/caja" className="text-sm text-primary hover:text-primary-dark transition-colors">Caja</Link>}
-                {tiene('compras:gestionar') && <Link href="/admin/compras" className="text-sm text-primary hover:text-primary-dark transition-colors">Compras</Link>}
-                {tiene('gastos:gestionar') && <Link href="/admin/gastos" className="text-sm text-primary hover:text-primary-dark transition-colors">Gastos</Link>}
-                {tiene('abastecimiento:gestionar') && <Link href="/admin/abastecimiento" className="text-sm text-primary hover:text-primary-dark transition-colors">Abastecimiento</Link>}
-                {tiene('reportes:ver') && <Link href="/admin/historiales" className="text-sm text-primary hover:text-primary-dark transition-colors">Historiales</Link>}
-                {tiene('stock:ver') && <Link href="/admin/productos" className="text-sm text-primary hover:text-primary-dark transition-colors">Productos</Link>}
-              </>
-            )}
-            <button onClick={cargarPedidos} className="text-sm text-primary hover:text-primary-dark transition-colors">
-              Actualizar
-            </button>
-            <button onClick={onLogout} className="text-sm text-gray-500 hover:text-primary-dark transition-colors">
-              Cerrar sesión
-            </button>
-          </div>
-        </div>
-      </nav>
-
       <div className="max-w-5xl mx-auto px-4 py-8">
         {modoDemo && (
           <div className="mb-6 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
@@ -323,6 +288,7 @@ function AdminPanel({
         {/* Header */}
         <div className="flex items-center gap-3 mb-6">
           <h1 className="font-serif text-2xl font-bold text-primary-dark">Pedidos</h1>
+          <button type="button" onClick={cargarPedidos} disabled={cargando} className="rounded-md border border-primary/20 px-3 py-2 text-sm font-medium text-primary-dark disabled:opacity-50">Actualizar pedidos</button>
           {pendientes > 0 && (
             <span className="bg-primary text-white text-xs font-bold px-2.5 py-1 rounded-full">
               {pendientes} pendiente{pendientes > 1 ? 's' : ''}
@@ -393,7 +359,7 @@ function AdminPanel({
                     {/* Cabecera */}
                     <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-4">
                       <div>
-                        <p className="font-semibold text-primary-dark text-lg">{pedido.nombre_cliente}</p>
+                        <p className="font-semibold text-primary-dark text-lg">{textoOperativoVisible(pedido.nombre_cliente)}</p>
                         <a href={`tel:${pedido.telefono}`} className="text-sm text-primary hover:underline">
                           {pedido.telefono}
                         </a>
@@ -495,9 +461,7 @@ function AdminPanel({
           )
         )}
 
-        {modoDemo
-          ? <CalendarioAperturasDemo />
-          : tiene('configuracion:gestionar') ? <CalendarioAperturasAdmin /> : null}
+        {modoDemo && <CalendarioAperturasDemo />}
       </div>
     </div>
   );
@@ -505,7 +469,6 @@ function AdminPanel({
 
 // ── ROOT ───────────────────────────────────────────────────────────────────────
 export default function AdminPage() {
-  const router = useRouter();
   const [modoDemo, setModoDemo] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -516,17 +479,9 @@ export default function AdminPage() {
     ));
   }, []);
 
-  const handleLogout = async () => {
-    if (!modoDemo) {
-      await fetch('/api/admin/auth/logout', { method: 'POST' });
-    }
-    invalidarSesionAdmin();
-    router.push('/admin/login');
-  };
-
   if (modoDemo === null) {
     return <div className="min-h-screen bg-background" />;
   }
 
-  return <AdminPanel onLogout={handleLogout} modoDemo={modoDemo} />;
+  return <AdminPanel modoDemo={modoDemo} />;
 }
