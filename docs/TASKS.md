@@ -5,7 +5,8 @@
 - [x] Primer login personal de Omar en Preview TEST, identidad, permisos y logout confirmados por Omar. [Procedimiento de activación](operativa/ACTIVACION_CUENTAS_TEST.md).
 - [x] Contrastar la auditoría de Chrome en modo lectura y preparar las correcciones locales de navegación, aperturas, estados de lectura e inconsistencias de interfaz. [Informe](operativa/REVISION_PRE_ENTREGA_TEST_2026-11-28.md).
 - [x] Diff revisado por Omar y publicación autorizada exclusivamente para Preview TEST.
-- [ ] Inactivar el fixture de catálogo mediante el panel TEST tras verificar el nuevo Preview y obtener autorización para la escritura. Continúa pendiente el turno humano de Omar.
+- [x] Commit de aplicación `dff79fc` publicado en el Preview TEST correcto. CI, estado READY, protección y readback verificados.
+- [ ] Inactivar el fixture de catálogo mediante el panel TEST cuando se autorice la escritura. Continúa pendiente el turno humano de Omar.
 
 ## Continuidad prioritaria — 24/11/2026
 

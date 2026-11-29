@@ -2,7 +2,7 @@
 
 ## Revisión previa a entrega — 28–29/11/2026
 
-Omar confirmó el ingreso de `omar-test` a Preview TEST, la identidad, los permisos de Administración y el logout. Queda pendiente su turno humano. La revisión de Chrome del 28/11 y el contraste de solo lectura originaron las correcciones de navegación, vigencia de aperturas y estados de lectura. El 29/11 Omar revisó el diff y autorizó la publicación exclusiva en Preview TEST. Los dos proyectos vinculados usan `main` para Production. La rama operativa tiene publicación manual en el proyecto TEST para mantener el aislamiento. F10 conserva su estado. [Evidencia y correcciones](operativa/REVISION_PRE_ENTREGA_TEST_2026-11-28.md).
+Omar confirmó el ingreso de `omar-test` al Preview anterior, la identidad, los permisos de Administración y el logout. Queda pendiente su turno humano. El 29/11 se publicó `dff79fc` exclusivamente en Preview TEST con CI exitoso, Vercel READY y readback de solo lectura en TEST. Los dos proyectos vinculados conservaron Production y `main`. La rama operativa tiene publicación manual en el proyecto TEST para mantener el aislamiento. La inactivación de `PROD-TEST-DECIMAL` sigue pendiente. F10 conserva su estado. [Evidencia y correcciones](operativa/REVISION_PRE_ENTREGA_TEST_2026-11-28.md) · [Entrar al Preview TEST](https://almacen-popular-rosa-elena-7m17-e4nvj4d6u.vercel.app/admin/login).
 
 ## Continuidad 24/11/2026 — respuesta equipo y entrega
 
